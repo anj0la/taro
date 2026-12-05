@@ -9,8 +9,8 @@ data TokenKind
     | FloatLiteral Double
     | CharLiteral Char
     | StringLiteral String 
-    | True
-    | False
+    | TrueLiteral
+    | FalseLiteral
     | And 
     | Or 
     | Not

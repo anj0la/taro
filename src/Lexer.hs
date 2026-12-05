@@ -111,6 +111,11 @@ addEofToken lexer =
     let token = Token Eof "" (lexPos lexer)
     in lexer { tokens = token : (tokens lexer) }
 
+addIllegalToken :: Lexer -> Lexer 
+addIllegalToken lexer =
+    let token = Token Illegal "illegal" (lexPos lexer) -- only issue is that you can't see the incorrect token, so idk...
+    in lexer { tokens = token : (tokens lexer) }
+
 addToken :: String -> TokenKind -> Lexer -> Lexer 
 addToken lexeme kind lexer =
     let token = Token kind lexeme (lexPos lexer) 
@@ -157,30 +162,30 @@ reportError lexeme msg lexer =
 readLineComment :: Lexer -> Lexer 
 readLineComment lexer =
     case peek (source lexer) of 
+        Nothing     -> lexer -- reached the end of the lexer
         Just '\n'   -> lexer 
         Just _      -> 
             let (_, lexer') = advance lexer 
             in readLineComment lexer'
-        Nothing     -> lexer -- reached the end of the lexer
 
-resolveChar :: Char -> Lexer -> Either (String, Lexer) Lexer -- Left = (String, Lexer), Right = Lexer
+resolveChar :: Char -> Lexer -> Either (String, Lexer) (Char, Lexer) -- Left = (String, Lexer), Right = (Char, Lexer)
 resolveChar char lexer =
     case char of 
         '\\' -> 
             case peek (source lexer) of 
-                Nothing _ -> ("unterminated escape sequence in character literal", lexer)
+                Nothing -> Left ("unterminated escape sequence in character literal", lexer)
                 Just _ ->
                     let (char', lexer') = advance lexer
                     in case char' of 
-                        'n'     -> Right lexer'
-                        't'     -> Right lexer'
-                        'r'     -> Right lexer'
-                        '\\'    -> Right lexer'
-                        '\''    -> Right lexer' 
-                        '"'     -> Right lexer'
+                        'n'     -> Right (char', lexer')
+                        't'     -> Right (char', lexer')
+                        'r'     -> Right (char', lexer')
+                        '\\'    -> Right (char', lexer')
+                        '\''    -> Right (char', lexer')
+                        '"'     -> Right (char', lexer')
                         _       -> Left ("invalid escape sequence", lexer')
         c | not (isPrintable c) -> Left ("invalid character in literal: " ++ [c], lexer)
-        _ -> Right lexer
+        _ -> Right (char, lexer)
 
 skipUntilClosingQuote :: Lexer -> Char -> Lexer 
 skipUntilClosingQuote lexer quote = 
@@ -200,37 +205,114 @@ closeChar lexer =
             let lexer' = skipUntilClosingQuote lexer '\'' 
             in Left ("character literal must contain only one character", lexer')
 
-readChar :: Lexer -> Either (String, Lexer) Lexer -- forgot about payload, will need to modify slightly
+readChar :: Lexer -> Either (String, Lexer) Lexer -- forgot about payload, will need to modify slightly (I THINK I ADDED IT?)
 readChar lexer = 
     case peek (source lexer) of 
         Nothing     -> Left ("unterminated character literal", lexer)
         Just '\''   -> Left ("empty character literal", bump lexer)
-        Just _      -> do 
+        Just _      -> do
             let (char, lexer') = advance lexer
-            lexer'' <- resolveChar char lexer'
-            lexer''' <- closeChar lexer''
-            return (addToken CharLiteral lexer''')
+            (char', lexer'') <- resolveChar char lexer'
+            lexer''' <- closeChar lexer'' -- exit early if closeChar returns Left
+            return (addCharToken char' lexer''')
 
-readString :: Lexer -> Either (String, Lexer) Lexer -- forgot about payload, will need to modify slightly
-readString lexer =
+readString :: String -> Lexer -> Either (String, Lexer) Lexer -- forgot about payload, will need to modify slightly
+readString acc lexer =
     case peek (source lexer) of 
         Nothing -> Left ("unterminated string literal", lexer)
-        Just '"' -> Right (addToken StringLiteral (bump lexer))
+        Just '"' -> Right (addStringToken (reverse acc) (bump lexer))
         Just _ -> 
-            let (c, lexer') = advance lexer -- safe to advance, we KNOW there's at least one token
+            let (c, lexer') = advance lexer -- safe to advance, we KNOW there's at least one token (I THINK I ADDED IT?)
             in if c == '\\' then
                 case peek (source lexer') of 
                     Nothing     -> Left ("unterminated string literal", lexer')
-                    Just 'n'    -> readString (bump lexer')
-                    Just 't'    -> readString (bump lexer')
-                    Just 'r'    -> readString (bump lexer')
-                    Just '/'    -> readString (bump lexer')
-                    Just '\''   -> readString (bump lexer')
-                    Just '"'    -> readString (bump lexer')
+                    Just 'n'    -> readString ('n' : acc) (bump lexer')
+                    Just 't'    -> readString ('t' : acc) (bump lexer')
+                    Just 'r'    -> readString ('r' : acc) (bump lexer')
+                    Just '/'    -> readString ('/' : acc) (bump lexer')
+                    Just '\''   -> readString ('\'' : acc) (bump lexer')
+                    Just '"'    -> readString ('"' : acc) (bump lexer')
                     Just _      -> Left ("invalid escape sequence", skipUntilClosingQuote lexer' '"')
             else 
-                readString lexer'
+                readString (c : acc) lexer'
 
+readRadixNumberHelper :: String -> (Char -> Bool) -> String -> Lexer -> Either (String, Lexer) (String, Lexer) 
+readRadixNumberHelper acc cond name lexer =
+    case peek (source lexer) of 
+        Just '.' -> Left (name ++ " numbers cannot have decimal points", lexer)
+        Just c | cond c -> 
+            readRadixNumberHelper (c : acc) cond name (bump lexer) 
+        _ -> Right (reverse acc, lexer)
+
+readRadixNumber :: (Char -> Bool) -> Char -> String -> Lexer -> Either (String, Lexer) Lexer 
+readRadixNumber cond notation name lexer =
+    let lexer' = bump lexer 
+    in case peek (source lexer') of 
+        Nothing -> Left (name ++ " number must have at least one digit after 0" ++ [notation], lexer')
+        Just c | not (cond c) ->
+            Left (name ++ " number must have at least one digit after 0" ++ [notation], lexer')
+        Just _ -> do 
+            (lexeme, lexer'') <- readRadixNumberHelper "" cond name lexer'
+            return (addIntToken lexeme lexer'')
+
+readDecimalNumberHelper :: String -> Bool -> Bool -> Lexer -> Either (String, Lexer) Lexer 
+readDecimalNumberHelper acc isFloat seenDot lexer =
+    case peek (source lexer) of 
+        -- Reached end of the source file => still a valid integer / float
+        Nothing -> 
+            if isFloat then 
+                Right (addFloatToken acc lexer)
+            else
+                Right (addIntToken acc lexer)
+        -- Integer
+        Just c | isDigit c -> 
+            readDecimalNumberHelper (c : acc) isFloat seenDot (bump lexer)
+        -- Invalid floating point
+        Just '.' | seenDot -> 
+            Left ("malformed float literal", (bump lexer))
+        -- Floating point
+        Just '.' | not seenDot ->
+            let (c', lexer') = advance lexer 
+            in readDecimalNumberHelper (c' : acc) True True lexer' -- isFloat = True, seenDot = True
+        -- Scientific notation
+        Just c | c == 'e' || c == 'E' ->
+            let (c', lexer') = advance lexer 
+            in let acc' = c' : acc 
+            in case peek (source lexer') of 
+                Nothing -> Left ("malformed scientific notation", lexer')
+                Just c'' ->
+                    let (acc'', lexer'') = if c'' == '+' ||  c'' == '-' then (c'' : acc' ,bump lexer') else (acc', lexer')
+                    -- 3e+ 
+                    -- 3e0
+                    -- 3e+1
+                    in case peek (source lexer'') of 
+                        Nothing -> Left ("malformed scientific notation", lexer'')
+                        Just c''' | isDigit c''' -> readDecimalNumberHelper (c''' : acc'') isFloat seenDot (bump lexer'')
+                        Just _ -> Left ("malformed scientific notation", lexer'')
+        -- Next character is not a digit => valid integer / float
+        Just _ -> 
+            if isFloat then 
+                Right (addFloatToken acc lexer)
+            else
+                Right (addIntToken acc lexer)
+            -- need to check if it is a float here
+        
+readDecimalNumber :: Lexer -> Either (String, Lexer) Lexer 
+readDecimalNumber lexer =
+    readDecimalNumberHelper "" False False lexer
+
+readNumber :: Char -> Lexer -> Either (String, Lexer) Lexer 
+readNumber char lexer =
+    if char == '0' then 
+        case peek (source lexer) of 
+            Nothing -> readDecimalNumber lexer
+            Just char | char == 'x' || char == 'X' -> readRadixNumber isHexDigit 'x' "hexadecimal" lexer
+            Just char | char == 'b' || char == 'B' -> readRadixNumber isBinaryDigit 'b' "binary" lexer
+            Just char | char == 'o' || char == '0' -> readRadixNumber isOctalDigit 'o' "octal" lexer
+            Just char -> readDecimalNumberHelper (show char) False False lexer
+    else 
+        readDecimalNumber lexer
+          
 buildIdentifier :: String -> Lexer -> (String, Lexer) -- need to actually build the identifier, so return a (String, Lexer)
 buildIdentifier lexeme lexer =
     case peek (source lexer) of 
@@ -241,39 +323,40 @@ buildIdentifier lexeme lexer =
 
 readIdentifier :: Lexer -> Lexer 
 readIdentifier lexer =
-    let (lexeme, lexer) = buildIdentifier "" lexer
+    let (lexeme, lexer') = buildIdentifier "" lexer
     in case lexeme of 
         -- Literals
-        "true"      -> addToken lexeme Token.True lexer
-        "false"     -> addToken lexeme Token.False lexer
-        "and"       -> addToken lexeme And lexer
-        "or"        -> addToken lexeme Or lexer
-        "not"       -> addToken lexeme Not lexer
+        "true"      -> addToken lexeme TrueLiteral lexer'
+        "false"     -> addToken lexeme FalseLiteral lexer'
+        "and"       -> addToken lexeme And lexer'
+        "or"        -> addToken lexeme Or lexer'
+        "not"       -> addToken lexeme Not lexer'
         -- Keywords
-        "fun"       -> addToken lexeme Fun lexer
-        "do"        -> addToken lexeme Do lexer
-        "end"       -> addToken lexeme End lexer
-        "var"       -> addToken lexeme Var lexer
-        "if"        -> addToken lexeme If lexer
-        "then"      -> addToken lexeme Then lexer
-        "else"      -> addToken lexeme Else lexer
-        "while"     -> addToken lexeme While lexer
-        "return"    -> addToken lexeme Return lexer
+        "fun"       -> addToken lexeme Fun lexer'
+        "do"        -> addToken lexeme Do lexer'
+        "end"       -> addToken lexeme End lexer'
+        "var"       -> addToken lexeme Var lexer'
+        "if"        -> addToken lexeme If lexer'
+        "then"      -> addToken lexeme Then lexer'
+        "else"      -> addToken lexeme Else lexer'
+        "while"     -> addToken lexeme While lexer'
+        "return"    -> addToken lexeme Return lexer'
         -- Identifier
-        _           -> addIdentifierToken lexeme lexer
+        _           -> addIdentifierToken lexeme lexer'
    
 readToken :: Lexer -> Lexer 
 readToken lexer = 
-    let (char, lexer) = advance lexer in 
+    let (char, lexer') = advance lexer in 
         case char of 
             -- Punctuation
-            '(' -> addToken [char] LeftParen lexer 
-            ')' -> addToken [char] RightParen lexer 
-            ',' -> addToken [char] Comma lexer 
-            ' ' -> lexer -- skip these characters
-            '\r' -> lexer 
-            '\t' -> lexer
-            '\n' -> lexer 
+            '(' -> addToken [char] LeftParen lexer'
+            ')' -> addToken [char] RightParen lexer'
+            ',' -> addToken [char] Comma lexer' 
+            -- Skip these characters
+            ' ' -> lexer'
+            '\r' -> lexer'
+            '\t' -> lexer'
+            '\n' -> lexer'
             -- Line Comment 
             '#' -> readLineComment lexer 
             -- Operators
@@ -301,21 +384,35 @@ readToken lexer =
             '^' -> addToken "^" Caret lexer 
             '~' -> addToken "~" Tilde lexer 
             -- Literals
-            -- to be implemented
-            char | isIdentiferStart char -> readIdentifier lexer
+            -- Indentifier
+            char' | isIdentiferStart char' -> readIdentifier lexer
+            -- Char Literal
+            '\'' -> case readChar lexer' of 
+                    Left (msg, lexer'') ->
+                    Right (lexer'') lexer''
+                    
+            -- String Literal
+            -- '"' -> readString "" lexer' => returns a Maybe
+            -- Int / Float Literal
+            -- char' | isDigit char' -> readNumber char lexer'
+
+           
             -- Character not supported
             _ -> reportError [char] ("unexpected character " ++ [char]) lexer
+
+            
 
 readTokens :: Lexer -> Lexer 
 readTokens lexer = 
     case peek (source lexer) of 
+        Nothing -> 
+            lexer {
+                tokens = reverse (tokens (addEofToken lexer))
+            }
         Just _ ->
             let lexer = lexer -- need to figure this part out
                     { start = curr lexer
                     , startPos = (lexPos lexer)
                     }
             in readTokens (readToken lexer)
-        Nothing -> 
-            lexer {
-                tokens = reverse (tokens (addEofToken lexer))
-            }
+        
