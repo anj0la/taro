@@ -6,135 +6,144 @@ import Token (Token(..), TokenKind(..))
 -- Helper Functions 
 
 lexString :: String -> Lexer 
-lexString input = Lexer.readTokens (Lexer.init input) -- return the full lexer to inspect errors (if any)
+lexString input = Lexer.readTokens . Lexer.init -- return the full lexer to inspect errors (if any)
 
 makeToken :: TokenKind -> String -> Position -> Token 
-makeToken kind lexeme pos = Token { kind, lexeme, pos }
+makeToken kind lexeme line col = Token { kind, lexeme, Position (line col) }
+
+expectTokens :: String -> [Token] -> Expectation 
+expectTokens input expected = 
+    Lexer.tokens (lexString input) `shouldBe` expected 
+
+expectErrors :: String -> Int -> Expectation
+expectErrors input n = 
+    length (Lexer.errors (lexString input)) 'shouldBe` n
 
 -- Shortcut Constructors
 
 makeIdentifierToken :: String -> Position -> Token
-makeIdentifierToken str pos = makeToken (Token.Identifier str) str pos
+makeIdentifierToken str line col = makeToken (Token.Identifier str) str Position (line col)
 
 makeIntLiteralToken :: Int -> String -> Position -> Token 
-makeIntLiteralToken num lexeme pos = makeToken (Token.IntLiteral num) lexeme pos
+makeIntLiteralToken num lexeme line col = makeToken (Token.IntLiteral num) lexeme Position (line col)
 
 makeFloatLiteralToken :: Double -> String -> Position -> Token 
-makeFloatLiteralToken num lexeme pos = makeToken (Token.FloatLiteral num) lexeme pos
+makeFloatLiteralToken num lexeme line col = makeToken (Token.FloatLiteral num) lexeme Position (line col)
 
 makeCharLiteralToken :: Char -> Position -> Token 
-makeCharLiteralToken char pos = makeToken (Token.CharLiteral char) [char] pos 
+makeCharLiteralToken char line col = makeToken (Token.CharLiteral char) [char] Position (line col)
 
 makeStringLiteralToken :: String -> Position -> Token
-makeStringLiteralToken str pos = makeToken (Token.StringLiteral str) str pos 
+makeStringLiteralToken str line col = makeToken (Token.StringLiteral str) str Position (line col)
 
 makeTrueLiteralToken :: Position -> Token 
-makeTrueLiteralToken pos = makeToken Token.True "true" pos 
+makeTrueLiteralToken line col = makeToken Token.True "true" Position (line col)
 
 makeFalseLiteralToken :: Position -> Token 
-makeFalseLiteralToken pos = makeToken Token.False "false" pos 
+makeFalseLiteralToken line col = makeToken Token.False "false" Position (line col)
 
 makeAndToken :: Position -> Token 
-makeAndToken pos = makeToken Token.And "and" pos
+makeAndToken line col = makeToken Token.And "and" Position (line col)
 
 makeOrToken :: Position -> Token 
-makeOrToken pos = makeToken Token.Or "or" pos
+makeOrToken line col = makeToken Token.Or "or" Position (line col)
 
 makeNotToken :: Position -> Token 
-makeNotToken pos = makeToken Token.Not "not" pos
+makeNotToken line col = makeToken Token.Not "not" Position (line col)
 
 makeFunToken :: Position -> Token 
-makeFunToken pos = makeToken Token.Fun "fun" pos
+makeFunToken line col = makeToken Token.Fun "fun" Position (line col)
 
 makeDoToken :: Position -> Token 
-makeDoToken pos = makeToken Token.Do "do" pos
+makeDoToken line col = makeToken Token.Do "do" Position (line col)
 
 makeEndToken :: Position -> Token 
-makeEndToken pos = makeToken Token.End "end" pos
+makeEndToken line col = makeToken Token.End "end" Position (line col)
 
 makeVarToken :: Position -> Token 
-makeVarToken pos = makeToken Token.Var "var" pos
+makeVarToken line col = makeToken Token.Var "var" Position (line col)
 
 makeIfToken :: Position -> Token 
-makeIfToken pos = makeToken Token.If "if" pos
+makeIfToken line col = makeToken Token.If "if" Position (line col)
 
 makeThenToken :: Position -> Token 
-makeThenToken pos = makeToken Token.Then "then" pos
+makeThenToken line col = makeToken Token.Then "then" Position (line col)
 
 makeElseToken :: Position -> Token 
-makeElseToken pos = makeToken Token.Else "else" pos
+makeElseToken line col = makeToken Token.Else "else" Position (line col)v
 
 makeWhileToken :: Position -> Token 
-makeWhileToken pos = makeToken Token.While "while" pos
+makeWhileToken line col = makeToken Token.While "while" Position (line col)
 
 makeReturnToken :: Position -> Token 
-makeReturnToken pos = makeToken Token.Return "return" pos
+makeReturnToken line col = makeToken Token.Return "return" Position (line col)
 
 makeLeftParenToken :: Position -> Token 
-makeLeftParenToken pos = makeToken Token.LeftParen "(" pos
+makeLeftParenToken line col = makeToken Token.LeftParen "(" Position (line col)
 
 makeRightParenToken :: Position -> Token 
-makeRightParenToken pos = makeToken Token.RightParen ")" pos
+makeRightParenToken line col = makeToken Token.RightParen ")" Position (line col)
 
 makeCommaToken :: Position -> Token 
-makeCommaToken pos = makeToken Token.Comma "," pos
+makeCommaToken line col = makeToken Token.Comma "," Position (line col)
 
 makeHashToken :: Position -> Token 
-makeHashToken pos = makeToken Token.Hash "#" pos
+makeHashToken line col = makeToken Token.Hash "#" Position (line col)
 
 makeEqualEqualToken :: Position -> Token 
-makeEqualEqualToken pos = makeToken Token.EqualEqual "==" pos
+makeEqualEqualToken line col = makeToken Token.EqualEqual "==" Position (line col)
 
 makeBangEqualToken :: Position -> Token 
-makeBangEqualToken pos = makeToken Token.BangEqual "!=" pos
+makeBangEqualToken line col = makeToken Token.BangEqual "!=" Position (line col)
 
 makeLessEqualToken :: Position -> Token 
-makeLessEqualToken pos = makeToken Token.LessEqual "<=" pos
+makeLessEqualToken line col = makeToken Token.LessEqual "<=" Position (line col)
 
 makeGreaterEqualToken :: Position -> Token 
-makeGreaterEqualToken pos = makeToken Token.GreaterEqual ">=" pos
+makeGreaterEqualToken line col = makeToken Token.GreaterEqual ">=" Position (line col)
 
 makeLessLessToken :: Position -> Token 
-makeLessLessToken pos = makeToken Token.LessLess "<<" pos
+makeLessLessToken line col = makeToken Token.LessLess "<<" Position (line col)
 
 makeGreaterGreaterToken :: Position -> Token 
-makeGreaterGreaterToken pos = makeToken Token.GreaterGreater ">>" pos
+makeGreaterGreaterToken line col = makeToken Token.GreaterGreater ">>" Position (line col)
 
 makeLessToken :: Position -> Token 
-makeLessToken pos = makeToken Token.Less "<" pos
+makeLessToken line col = makeToken Token.Less "<" Position (line col)
 
 makeGreaterToken :: Position -> Token 
-makeGreaterToken pos = makeToken Token.Greater ">" pos
+makeGreaterToken line col = makeToken Token.Greater ">" Position (line col)
 
 makePlusToken :: Position -> Token 
-makePlusToken pos = makeToken Token.Plus "+" pos
+makePlusToken line col = makeToken Token.Plus "+" Position (line col)
 
 makeMinusToken :: Position -> Token 
-makeMinusToken pos = makeToken Token.Minus "-" pos
+makeMinusToken line col = makeToken Token.Minus "-" Position (line col)
 
 makeStarToken :: Position -> Token 
-makeStarToken pos = makeToken Token.Star "*" pos
+makeStarToken line col = makeToken Token.Star "*" Position (line col)
 
 makeSlashToken :: Position -> Token 
-makeSlashToken pos = makeToken Token.Slash "/" pos
+makeSlashToken line col = makeToken Token.Slash "/" Position (line col)
 
 makePercentToken :: Position -> Token 
-makePercentToken pos = makeToken Token.Percent "%" pos
+makePercentToken line col = makeToken Token.Percent "%" Position (line col)
 
 makeAmpToken :: Position -> Token 
-makeAmpToken pos = makeToken Token.Amp "&" pos
+makeAmpToken line col = makeToken Token.Amp "&" Position (line col)
 
 makePipeToken :: Position -> Token 
-makePipeToken pos = makeToken Token.Pipe "|" pos
+makePipeToken line col = makeToken Token.Pipe "|" Position (line col)
 
 makeCaretToken :: Position -> Token 
-makeCaretToken pos = makeToken Token.Caret "^" pos
+makeCaretToken line col = makeToken Token.Caret "^" Position (line col)
 
 makeTildeToken :: Position -> Token 
-makeTildeToken pos = makeToken Token.Tilde "~" pos
+makeTildeToken line col = makeToken Token.Tilde "~" Position (line col)
 
 makeIllegalToken :: String -> Position -> Token 
-makeIllegalToken lexeme pos = makeToken Token.Illegal lexeme pos
+makeIllegalToken lexeme line col = makeToken Token.Illegal lexeme Position (line col)
 
 makeEofToken :: Position -> Token 
-makeEofToken pos = makeToken Token.Eof "eof" pos
+makeEofToken line col = makeToken Token.Eof "eof" Position (line col)
+

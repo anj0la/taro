@@ -54,6 +54,24 @@ extra-doc-files:    CHANGELOG.md
 common warnings
     ghc-options: -Wall
 
+library 
+    -- Import common warning flags.
+    import:           warnings 
+
+    -- Modules included in this library.
+    exposed-modules:    Position 
+                        Token 
+                        Error 
+                        Lexer
+   -- Other library packages from which modules are imported.
+    build-depends:    base ^>=4.20.2.0
+
+    -- Directories containing source files.
+    hs-source-dirs:   src
+
+    -- Base language which the library is written in.
+    default-language: GHC2021
+
 executable taro
     -- Import common warning flags.
     import:           warnings
@@ -61,18 +79,36 @@ executable taro
     -- .hs or .lhs file containing the Main module.
     main-is:          Main.hs
 
-    -- Modules included in this executable, other than Main.
-    other-modules: Position Token Error Lexer
-    --Lexer
+    -- Other library packages from which modules are imported.
+    build-depends:    base ^>=4.20.2.0
+                    , taro 
 
-    -- LANGUAGE extensions used by modules in this package.
-    -- other-extensions:
+    -- Directories containing source files.
+    hs-source-dirs:   app
+
+    -- Base language which the package is written in.
+    default-language: GHC2021
+
+test-suite taro-test
+    -- Import common warning flags.
+    import:           warnings
+
+    -- Runs the test as a standalone executable.
+    type:             exitcode-stdio-1.0
+    main-is:          Spec.hs 
+    other-modules:    LexerSpec
+                      TestLexerHelper 
 
     -- Other library packages from which modules are imported.
     build-depends:    base ^>=4.20.2.0
+                    , taro 
+                    , hspec
+
+    -- Makes the hspec-discover command-line executable available.
+    build-tool-depends: hspec-discover:hspec-discover 
 
     -- Directories containing source files.
-    hs-source-dirs:   app, src
+    hs-source-dirs:   test
 
     -- Base language which the package is written in.
     default-language: GHC2021

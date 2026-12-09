@@ -14,11 +14,11 @@ data Lexer = Lexer
     , tokenPos :: Position -- points to the STARTING position of the token
     , lexPos :: Position -- 
     , tokens :: [Token]
-    , reporter :: [Error]
+    , errors :: [Error]
     }
 
 init :: String -> Lexer 
-init src = Lexer { input = src, source = src, start = 0, curr = 0, tokenPos = Position 1 1, lexPos = Position 1 1, tokens = [], reporter = [] }
+init src = Lexer { input = src, source = src, start = 0, curr = 0, tokenPos = Position 1 1, lexPos = Position 1 1, tokens = [], errors = [] }
 
 -- HELPER FUNCTIONS
 
@@ -148,10 +148,10 @@ addIdentifierToken ident lexer =
 
 -- REPORT ERROR FUNCTIONS
 
-reportError :: String -> Lexer -> Lexer 
-reportError msg lexer = 
+errorsror :: String -> Lexer -> Lexer 
+errorsror msg lexer = 
     let lexeme = substring (start lexer) (curr lexer - start lexer) (input lexer)
-    in addToken lexeme Illegal (lexer { reporter = addError (tokenPos lexer) msg (reporter lexer) }) 
+    in addToken lexeme Illegal (lexer { errors = addError (tokenPos lexer) msg (errors lexer) }) 
 
 -- READ FUNCTIONS 
 
@@ -352,7 +352,7 @@ readToken lexer =
                         _ -> addToken "=" Equal lexer'
             '!' -> case peek (source lexer') of 
                         Just '=' -> addToken "!=" BangEqual (bump lexer')
-                        _ -> reportError ("unexpected character " ++ [char]) lexer'
+                        _ -> errorsror ("unexpected character " ++ [char]) lexer'
             '<' -> case peek (source lexer') of 
                         Just '=' -> addToken "<=" LessEqual (bump lexer')
                         Just '<' -> addToken "<<" LessLess (bump lexer')
@@ -375,18 +375,18 @@ readToken lexer =
             char' | isIdentiferStart char' -> readIdentifier char' lexer'
             -- Char Literal
             '\'' -> case readChar lexer' of 
-                    Left (msg, lexer'') -> reportError msg lexer''
+                    Left (msg, lexer'') -> errorsror msg lexer''
                     Right lexer'' -> lexer'' -- have already added the token to the lexer            
             -- String Literal
             '"' -> case readString "" lexer' of 
-                    Left (msg, lexer'') -> reportError msg lexer''
+                    Left (msg, lexer'') -> errorsror msg lexer''
                     Right lexer'' -> lexer''
             -- Int / Float Literal
             char' | isDigit char' -> case readNumber char' lexer' of 
-                    Left (msg, lexer'') -> reportError msg lexer''
+                    Left (msg, lexer'') -> errorsror msg lexer''
                     Right lexer'' -> lexer''
             -- Character not supported
-            _ -> reportError ("unexpected character " ++ [char]) lexer' -- removed [char] since reportError doesn't take the lexeme anymore
+            _ -> errorsror ("unexpected character " ++ [char]) lexer' -- removed [char] since errorsror doesn't take the lexeme anymore
 
 readTokens :: Lexer -> Lexer 
 readTokens lexer = 

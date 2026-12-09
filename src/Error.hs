@@ -1,4 +1,4 @@
-module Error (Error(..), addError, hasErrors, formatError, printErrors) where 
+module Error (Error(..), addError, hasErrors, printErrors) where 
 
 import Position (Position(..))
 
