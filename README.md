@@ -17,7 +17,6 @@ A hello world program in Taro:
 fun main() do
     println("Hello world!")
 end
-
 ```
 
 The factorial function:
