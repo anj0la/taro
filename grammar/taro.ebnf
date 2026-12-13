@@ -1,11 +1,14 @@
 program = { stmt } EOF ;
 
 expr = literal_expr
+       | var_expr
        | operator_expr
        | grouped_expr
        | call_expr ;
 
 literal_expr = literal ;
+var_expr = identifer ;
+
 operator_expr = assignment_expr
               | comparsion_expr
               | arithmetic_expr
@@ -41,7 +44,7 @@ negation_expr = "-" expr
              | "not" expr ;
 
 grouped_expr = "(" expr ")" ;
-call_expr = "(" [ call_params ] ")" ;
+call_expr = expr "(" [ call_params ] ")" ;
 call_params = expr { ","  expr } ;
 
 stmt = decl

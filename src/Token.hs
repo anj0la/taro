@@ -52,7 +52,6 @@ data TokenKind
     | Tilde
     -- Other 
     | Illegal
-    | Eof
     deriving (Show, Eq) -- have to remember, if Token implements Show and Eq type classes, then TokenKind must do so
 
 data Token = Token 

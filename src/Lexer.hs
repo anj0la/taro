@@ -77,8 +77,8 @@ advance lexer =
         oldPos = lexPos lexer
     in case char of
         '\n' -> (char, lexer 
-                        { source = tail (source lexer) 
-                        , curr = curr lexer + 1 -- for now, we'll keep this here, but we'll probs not need it
+                        { source = tail (source lexer) -- TODO: Change to tail once implemented
+                        , curr = curr lexer + 1
                         , lexPos = updatePos oldPos (line oldPos + 1) (1)
                         }) 
         '\t' -> (char, lexer 
@@ -110,11 +110,6 @@ substring :: Int -> Int -> String -> String
 substring start len = take len . drop start
 
 -- ADD TOKEN FUNCTIONS
-
-addEofToken :: Lexer -> Lexer 
-addEofToken lexer =
-    let token = Token Eof "eof" (lexPos lexer) -- the EOF token is at the CURRENT location of the lexer (so the end of the lexer)
-    in lexer { tokens = token : (tokens lexer) }
 
 addToken :: String -> TokenKind -> Lexer -> Lexer 
 addToken lexeme kind lexer =
@@ -393,7 +388,7 @@ readTokens lexer =
     case peek (source lexer) of 
         Nothing -> 
             lexer {
-                tokens = reverse (tokens (addEofToken lexer))
+                tokens = reverse (tokens lexer) -- removed EOF token because it's not needed
             }
         Just _ ->
             let lexer' = lexer -- need to figure this part out
