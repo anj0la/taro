@@ -12,7 +12,7 @@ data Lexer = Lexer
     , start :: Int 
     , curr :: Int
     , tokenPos :: Position -- points to the STARTING position of the token
-    , lexPos :: Position -- 
+    , lexPos :: Position 
     , tokens :: [Token]
     , errors :: [Error]
     }
